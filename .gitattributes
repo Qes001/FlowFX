@@ -1,0 +1,9 @@
+* text=auto
+
+# 二进制资源
+*.unity3d binary
+*.zipmod binary
+*.png binary
+*.dll binary
+*.asset binary
+*.bundle binary

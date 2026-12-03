@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<manifest schema-ver="1">
+	<guid>MUSE.FlowFX</guid>
+	<name>FlowFX Shader</name>
+	<version>1.1.0</version>
+	<author>MUSE</author>
+	<description>MaterialEditor 动效着色器：流动光 / 自上而下脉冲 / 星点闪烁 / 边缘辉光。参数中文说明见 KK_FlowFX/参数说明.md</description>
+	<website></website>
+	<MaterialEditor>
+		<Shader Name="FlowFX" AssetBundle="chara/flowfx.unity3d">
+
+			<!-- ============ 1 基础外观 ============ -->
+			<Property Name="MainTex" Type="Texture" Category="1 基础外观（贴图/透明度）" />
+			<Property Name="Color" Type="Color" DefaultValue="1,1,1,1" Category="1 基础外观（贴图/透明度）" />
+			<Property Name="AlphaMask" Type="Texture" Category="1 基础外观（贴图/透明度）" />
+			<Property Name="UseAlphaMask" Type="Float" Range="0,1" DefaultValue="0" Category="1 基础外观（贴图/透明度）" />
+			<Property Name="Alpha" Type="Float" Range="0,2" DefaultValue="1" Category="1 基础外观（贴图/透明度）" />
+			<Property Name="UseCutoff" Type="Float" Range="0,1" DefaultValue="0" Category="1 基础外观（贴图/透明度）" />
+			<Property Name="Cutoff" Type="Float" Range="0,1" DefaultValue="0.5" Category="1 基础外观（贴图/透明度）" />
+
+			<!-- ============ 2 卡通光照 ============ -->
+			<Property Name="ShadeColor" Type="Color" DefaultValue="0.55,0.62,0.78,1" Category="2 卡通光照" />
+			<Property Name="ShadeShift" Type="Float" Range="-1,1" DefaultValue="0" Category="2 卡通光照" />
+			<Property Name="ShadeToony" Type="Float" Range="0,1" DefaultValue="0.8" Category="2 卡通光照" />
+			<Property Name="AmbientPower" Type="Float" Range="0,2" DefaultValue="1" Category="2 卡通光照" />
+			<Property Name="ShadeRamp" Type="Texture" Category="2 卡通光照" />
+			<Property Name="ShadeRampUse" Type="Float" Range="0,1" DefaultValue="0" Category="2 卡通光照" />
+			<Property Name="ShadeRampBias" Type="Float" Range="-0.5,0.5" DefaultValue="0" Category="2 卡通光照" />
+			<Property Name="ShadeRampDir" Type="Float" Range="0,1" DefaultValue="0" Category="2 卡通光照" />
+
+			<!-- ============ 2b 材质球 MatCap ============ -->
+			<Property Name="MatCap" Type="Texture" Category="2b 材质球（MatCap）" />
+			<Property Name="MatCapPower" Type="Float" Range="0,2" DefaultValue="0" Category="2b 材质球（MatCap）" />
+			<Property Name="MatCapSize" Type="Float" Range="0.1,4" DefaultValue="1" Category="2b 材质球（MatCap）" />
+
+			<!-- ============ 3 标识发光 ============ -->
+			<Property Name="EmissiveMap" Type="Texture" Category="3 标识发光（静态）" />
+			<Property Name="EmissiveColor" Type="Color" DefaultValue="0.15,0.65,1,1" Category="3 标识发光（静态）" />
+			<Property Name="EmissivePower" Type="Float" Range="0,8" DefaultValue="0" Category="3 标识发光（静态）" />
+
+			<!-- ============ 4 流动光 ============ -->
+			<Property Name="Flow1Map" Type="Texture" Category="4 流动光（会动的光带）" />
+			<Property Name="Flow1Procedural" Type="Float" Range="0,1" DefaultValue="1" Category="4 流动光（会动的光带）" />
+			<Property Name="Flow1Color" Type="Color" DefaultValue="0.2,0.75,1,1" Category="4 流动光（会动的光带）" />
+			<Property Name="Flow1Power" Type="Float" Range="0,8" DefaultValue="2.5" Category="4 流动光（会动的光带）" />
+			<Property Name="Flow1SpeedX" Type="Float" Range="-0.5,0.5" DefaultValue="0.15" Category="4 流动光（会动的光带）" />
+			<Property Name="Flow1SpeedY" Type="Float" Range="-0.5,0.5" DefaultValue="0.1" Category="4 流动光（会动的光带）" />
+			<Property Name="Flow1TilingX" Type="Float" Range="0.05,16" DefaultValue="2" Category="4 流动光（会动的光带）" />
+			<Property Name="Flow1TilingY" Type="Float" Range="0.05,16" DefaultValue="2" Category="4 流动光（会动的光带）" />
+			<Property Name="Flow1Contrast" Type="Float" Range="0.2,8" DefaultValue="2" Category="4 流动光（会动的光带）" />
+			<Property Name="Flow1TwoLayer" Type="Float" Range="0,1" DefaultValue="1" Category="4 流动光（会动的光带）" />
+			<Property Name="Flow1UseEmissiveMask" Type="Float" Range="0,1" DefaultValue="1" Category="4 流动光（会动的光带）" />
+
+			<!-- 第二层流动光：独立贴图叠加（黑色 = 屏蔽） -->
+			<Property Name="Flow2Map" Type="Texture" Category="4 流动光（会动的光带）" />
+			<Property Name="Flow2Color" Type="Color" DefaultValue="0.6,0.45,1,1" Category="4 流动光（会动的光带）" />
+			<Property Name="Flow2Power" Type="Float" Range="0,8" DefaultValue="0" Category="4 流动光（会动的光带）" />
+			<Property Name="Flow2SpeedX" Type="Float" Range="-0.5,0.5" DefaultValue="0" Category="4 流动光（会动的光带）" />
+			<Property Name="Flow2SpeedY" Type="Float" Range="-0.5,0.5" DefaultValue="0.06" Category="4 流动光（会动的光带）" />
+			<Property Name="Flow2TilingX" Type="Float" Range="0.05,16" DefaultValue="1" Category="4 流动光（会动的光带）" />
+			<Property Name="Flow2TilingY" Type="Float" Range="0.05,16" DefaultValue="1" Category="4 流动光（会动的光带）" />
+			<Property Name="Flow2Contrast" Type="Float" Range="0.2,8" DefaultValue="1" Category="4 流动光（会动的光带）" />
+
+			<!-- 第三层流动光：再叠一张独立贴图 -->
+			<Property Name="Flow3Map" Type="Texture" Category="4 流动光（会动的光带）" />
+			<Property Name="Flow3Color" Type="Color" DefaultValue="0.9,0.95,1,1" Category="4 流动光（会动的光带）" />
+			<Property Name="Flow3Power" Type="Float" Range="0,8" DefaultValue="0" Category="4 流动光（会动的光带）" />
+			<Property Name="Flow3SpeedX" Type="Float" Range="-0.5,0.5" DefaultValue="0" Category="4 流动光（会动的光带）" />
+			<Property Name="Flow3SpeedY" Type="Float" Range="-0.5,0.5" DefaultValue="0.04" Category="4 流动光（会动的光带）" />
+			<Property Name="Flow3TilingX" Type="Float" Range="0.05,16" DefaultValue="1" Category="4 流动光（会动的光带）" />
+			<Property Name="Flow3TilingY" Type="Float" Range="0.05,16" DefaultValue="1" Category="4 流动光（会动的光带）" />
+			<Property Name="Flow3Contrast" Type="Float" Range="0.2,8" DefaultValue="1" Category="4 流动光（会动的光带）" />
+
+			<!-- 方向：每层一个角度 + 一个全局覆盖 -->
+			<Property Name="Flow0AngleAll" Type="Float" Range="-1,360" DefaultValue="-1" Category="4 流动光（会动的光带）" />
+			<Property Name="Flow1Angle" Type="Float" Range="-1,360" DefaultValue="-1" Category="4 流动光（会动的光带）" />
+			<Property Name="Flow2Angle" Type="Float" Range="-1,360" DefaultValue="-1" Category="4 流动光（会动的光带）" />
+			<Property Name="Flow3Angle" Type="Float" Range="-1,360" DefaultValue="-1" Category="4 流动光（会动的光带）" />
+
+			<!-- ============ 5 脉冲 ============ -->
+			<Property Name="PulseColor" Type="Color" DefaultValue="0.35,0.9,1,1" Category="5 脉冲（上下扫过的光）" />
+			<Property Name="PulsePower" Type="Float" Range="0,8" DefaultValue="0" Category="5 脉冲（上下扫过的光）" />
+			<Property Name="PulseMap" Type="Texture" Category="5 脉冲（上下扫过的光）" />
+			<Property Name="PulseMask" Type="Texture" Category="5 脉冲（上下扫过的光）" />
+			<Property Name="PulseSpeed" Type="Float" Range="-5,5" DefaultValue="0.35" Category="5 脉冲（上下扫过的光）" />
+			<Property Name="PulseDir" Type="Float" Range="0,1" DefaultValue="0" Category="5 脉冲（上下扫过的光）" />
+			<Property Name="PulseWidth" Type="Float" Range="0,0.5" DefaultValue="0.06" Category="5 脉冲（上下扫过的光）" />
+			<Property Name="PulseSoftness" Type="Float" Range="0.001,0.5" DefaultValue="0.08" Category="5 脉冲（上下扫过的光）" />
+			<Property Name="PulseAxis" Type="Float" Range="0,4" DefaultValue="0" Category="5 脉冲（上下扫过的光）" />
+			<Property Name="PulseRepeat" Type="Float" Range="0,10" DefaultValue="1" Category="5 脉冲（上下扫过的光）" />
+			<Property Name="PulseStart" Type="Float" Range="-2,2" DefaultValue="0" Category="5 脉冲（上下扫过的光）" />
+			<Property Name="PulseOffset" Type="Float" Range="-2,2" DefaultValue="0" Category="5 脉冲（上下扫过的光）" />
+			<Property Name="PulseTrail" Type="Float" Range="0,1" DefaultValue="0" Category="5 脉冲（上下扫过的光）" />
+			<Property Name="PulseTailPower" Type="Float" Range="0,8" DefaultValue="1" Category="5 脉冲（上下扫过的光）" />
+			<Property Name="PulseUseEmissiveMask" Type="Float" Range="0,1" DefaultValue="0" Category="5 脉冲（上下扫过的光）" />
+
+			<!-- ============ 6 星点与边缘 ============ -->
+			<Property Name="SparkleColor" Type="Color" DefaultValue="0.85,0.95,1,1" Category="6 星点闪烁 / 边缘辉光" />
+			<Property Name="SparklePower" Type="Float" Range="0,8" DefaultValue="0" Category="6 星点闪烁 / 边缘辉光" />
+			<Property Name="SparkleTiling" Type="Float" Range="0,200" DefaultValue="40" Category="6 星点闪烁 / 边缘辉光" />
+			<Property Name="SparkleCut" Type="Float" Range="0,1" DefaultValue="0.9" Category="6 星点闪烁 / 边缘辉光" />
+			<Property Name="SparkleSize" Type="Float" Range="0,1" DefaultValue="0.12" Category="6 星点闪烁 / 边缘辉光" />
+			<Property Name="SparkleSpeed" Type="Float" Range="0,20" DefaultValue="3" Category="6 星点闪烁 / 边缘辉光" />
+			<Property Name="SparkleMap" Type="Texture" Category="6 星点闪烁 / 边缘辉光" />
+			<Property Name="SparkleMask" Type="Texture" Category="6 星点闪烁 / 边缘辉光" />
+			<Property Name="SparkleRandom" Type="Float" Range="0,1" DefaultValue="0" Category="6 星点闪烁 / 边缘辉光" />
+			<Property Name="FresnelColor" Type="Color" DefaultValue="0.3,0.8,1,1" Category="6 星点闪烁 / 边缘辉光" />
+			<Property Name="FresnelPower" Type="Float" Range="0.1,8" DefaultValue="2.5" Category="6 星点闪烁 / 边缘辉光" />
+			<Property Name="FresnelScale" Type="Float" Range="0,4" DefaultValue="1" Category="6 星点闪烁 / 边缘辉光" />
+			<Property Name="FresnelBias" Type="Float" Range="0,1" DefaultValue="0" Category="6 星点闪烁 / 边缘辉光" />
+
+			<!-- ============ 7 渲染 / 其它 ============ -->
+			<Property Name="CullMode" Type="Float" Range="0,2" DefaultValue="2" Category="7 渲染选项（一般不用改）" />
+			<Property Name="ZWriteMode" Type="Float" Range="0,1" DefaultValue="1" Category="7 渲染选项（一般不用改）" />
+			<Property Name="GlowPassPower" Type="Float" Range="0,2" DefaultValue="1" Category="7 渲染选项（一般不用改）" />
+			<Property Name="TimeScale" Type="Float" Range="0,5" DefaultValue="1" Category="7 渲染选项（一般不用改）" />
+
+			<!-- ============ 8 全局效果遮罩 ============ -->
+			<Property Name="EffectMask" Type="Texture" Category="8 全局效果遮罩（白生效/黑屏蔽）" />
+
+		</Shader>
+	</MaterialEditor>
+</manifest>
