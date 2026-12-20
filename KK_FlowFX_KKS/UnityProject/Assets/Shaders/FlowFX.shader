@@ -7,6 +7,7 @@
 //    1) 衣服上的标识 / 贴花：图案本身发光，其上叠加半透明流动光（Flow）
 //    2) 尾巴 / 饰品：沿任意轴（UV.y / UV.x / 物体 Y / Z / 径向）循环推进的脉冲光带
 //    3) 参考图那种「等离子流体 + 星点闪烁 + 边缘辉光」的观感
+//    4) Flow Coord Mode：流动/星点/脉冲花纹可改用物体空间坐标，绕开 UV 接缝
 //
 //  引擎：Unity 5.6.2f1（Koikatsu 本体版本）。KKS 用 2019.4 LTS 编译亦可。
 //  依赖：无。所有贴图都可选，缺失时用程序化纹理/常量兜底。
@@ -49,6 +50,8 @@ Shader "FlowFX"
         _EmissivePower ("Emissive Power", Range(0,8)) = 0
 
         // ---------------- 流动光 ----------------
+        _FlowCoordMode ("Flow Coord (0=UV 1=ObjXY 2=ObjYZ 3=ObjXZ 4=ObjY+Radius)", Range(0,4)) = 0
+        _FlowCoordScale ("Flow Coord Scale", Range(0.01,100)) = 1
         _Flow1Map ("Flow Map (Optional, R channel)", 2D) = "white" {}
         _Flow1Procedural ("Flow Procedural (1=纯程序化)", Range(0,1)) = 1
         _Flow1TilingX ("Flow Tiling X", Range(0.05,16)) = 2
@@ -175,6 +178,9 @@ Shader "FlowFX"
         float4 _EmissiveColor;
         float _EmissivePower;
 
+        float _FlowCoordMode;
+        float _FlowCoordScale;
+
         sampler2D _Flow1Map;
         float _Flow1Procedural;
         float _Flow1TilingX;
@@ -280,6 +286,19 @@ Shader "FlowFX"
             return frac(p.x * p.y);
         }
 
+        // 连续 value noise：避免 floor(hash) 在流动时整格跳变造成卡顿
+        inline float ValueNoise(float2 p)
+        {
+            float2 i = floor(p);
+            float2 f = frac(p);
+            f = f * f * (3.0 - 2.0 * f);
+            float a = Hash21(i);
+            float b = Hash21(i + float2(1.0, 0.0));
+            float c = Hash21(i + float2(0.0, 1.0));
+            float d = Hash21(i + float2(1.0, 1.0));
+            return lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
+        }
+
         v2f vert(appdata_t v)
         {
             v2f o;
@@ -299,8 +318,8 @@ Shader "FlowFX"
         {
             float band = 0.5 + 0.5 * sin((uvt.x + uvt.y) * 6.2831853 + phase);
             band = pow(saturate(band), max(contrast, 0.001));
-            // 叠一点低频噪声，避免过于机械
-            float n = Hash21(floor(uvt * 3.0));
+            // 连续低频噪声：既有变化，又不会在滚动时整格跳变
+            float n = ValueNoise(uvt * 3.0);
             return saturate(band * lerp(1.0, 0.6 + n * 0.8, 0.35));
         }
 
@@ -363,6 +382,17 @@ Shader "FlowFX"
             SurfaceData s;
             float t = _Time.y * _TimeScale;
 
+            // 动态花纹共用坐标：0=UV（旧行为），1~4=物体空间投影，避开 UV 接缝
+            float2 flowCoord = i.uv;
+            if (_FlowCoordMode > 0.5)
+            {
+                float3 p = i.oPos * _FlowCoordScale;
+                if      (_FlowCoordMode < 1.5) flowCoord = p.xy;
+                else if (_FlowCoordMode < 2.5) flowCoord = p.yz;
+                else if (_FlowCoordMode < 3.5) flowCoord = p.xz;
+                else                           flowCoord = float2(p.y, length(p.xz));
+            }
+
             float4 mainTex = tex2D(_MainTex, i.uv);
             s.albedo = mainTex * _Color;
 
@@ -373,68 +403,90 @@ Shader "FlowFX"
 
             // ---- 流动光 ----
             float2 dir1 = ResolveDir(_Flow1Angle, float2(_Flow1SpeedX, _Flow1SpeedY));
-            float flowA = FlowLayer(i.uv, dir1, t, 1.0);
-            float flowB = FlowLayer(i.uv, float2(-dir1.y, dir1.x), t * 0.7, 1.73);
-            float flow  = lerp(flowA, saturate(flowA * 0.7 + flowB * 0.55), _Flow1TwoLayer);
+            float flowA = FlowLayer(flowCoord, dir1, t, 1.0);
+            float flow  = flowA;
+            if (_Flow1TwoLayer > 0.5)
+            {
+                float flowB = FlowLayer(flowCoord, float2(-dir1.y, dir1.x), t * 0.7, 1.73);
+                flow = saturate(flowA * 0.7 + flowB * 0.55);
+            }
             float flowGate = lerp(1.0, logo, _Flow1UseEmissiveMask);
 
             s.emissive  = _EmissiveColor.rgb * (_EmissivePower * logo);
             s.emissive += _Flow1Color.rgb * (_Flow1Power * flow * flowGate);
 
-            // ---- 第二层流动光（独立贴图，_Flow2Power = 0 时关闭）----
-            float flow2 = FlowLayer2(i.uv, ResolveDir(_Flow2Angle, float2(_Flow2SpeedX, _Flow2SpeedY)), t);
-            s.emissive += _Flow2Color.rgb * (_Flow2Power * flow2);
+            // ---- 第二层流动光（独立贴图，_Flow2Power = 0 时彻底跳过）----
+            if (_Flow2Power > 0.001)
+            {
+                float flow2 = FlowLayer2(flowCoord, ResolveDir(_Flow2Angle, float2(_Flow2SpeedX, _Flow2SpeedY)), t);
+                s.emissive += _Flow2Color.rgb * (_Flow2Power * flow2);
+            }
 
-            // ---- 第三层流动光（独立贴图，_Flow3Power = 0 时关闭）----
-            float flow3 = FlowLayer3(i.uv, ResolveDir(_Flow3Angle, float2(_Flow3SpeedX, _Flow3SpeedY)), t);
-            s.emissive += _Flow3Color.rgb * (_Flow3Power * flow3);
+            // ---- 第三层流动光（独立贴图，_Flow3Power = 0 时彻底跳过）----
+            if (_Flow3Power > 0.001)
+            {
+                float flow3 = FlowLayer3(flowCoord, ResolveDir(_Flow3Angle, float2(_Flow3SpeedX, _Flow3SpeedY)), t);
+                s.emissive += _Flow3Color.rgb * (_Flow3Power * flow3);
+            }
 
             // ---- 脉冲 ----
-            float axisPos;
-            if (_PulseAxis < 0.5)       axisPos = i.uv.y;
-            else if (_PulseAxis < 1.5)  axisPos = i.uv.x;
-            else if (_PulseAxis < 2.5)  axisPos = i.oPos.y;
-            else if (_PulseAxis < 3.5)  axisPos = i.oPos.z;
-            else                        axisPos = length(i.oPos);
+            if (_PulsePower > 0.001)
+            {
+                float axisPos;
+                if (_PulseAxis < 0.5)       axisPos = i.uv.y;
+                else if (_PulseAxis < 1.5)  axisPos = i.uv.x;
+                else if (_PulseAxis < 2.5)  axisPos = i.oPos.y;
+                else if (_PulseAxis < 3.5)  axisPos = i.oPos.z;
+                else                        axisPos = length(i.oPos);
 
-            axisPos = axisPos * _PulseRepeat + _PulseOffset + _PulseStart;
-            // 方向：0 = 正向（轴从 0 推向 1），1 = 反向
-            float pulseF = PulseValue(axisPos, t);
-            float pulseR = PulseValue(-axisPos, t);
-            float pulse  = lerp(pulseF, pulseR, saturate(_PulseDir));
-            // 光带形状贴图 × 出现区域遮罩（黑 = 该处没有脉冲）
-            float pmap  = tex2D(_PulseMap, i.uv).r;
-            float pmask = tex2D(_PulseMask, i.uv).r;
-            s.emissive += _PulseColor.rgb * (pulse * pmap * pmask * lerp(1.0, logo, _PulseUseEmissiveMask));
+                axisPos = axisPos * _PulseRepeat + _PulseOffset + _PulseStart;
+                // 方向：0 = 正向（轴从 0 推向 1），1 = 反向
+                float pulseF = PulseValue(axisPos, t);
+                float pulseR = PulseValue(-axisPos, t);
+                float pulse  = lerp(pulseF, pulseR, saturate(_PulseDir));
+                // 光带形状贴图 × 出现区域遮罩（黑 = 该处没有脉冲）
+                float pmap  = tex2D(_PulseMap, flowCoord).r;
+                float pmask = tex2D(_PulseMask, flowCoord).r;
+                s.emissive += _PulseColor.rgb * (pulse * pmap * pmask * lerp(1.0, logo, _PulseUseEmissiveMask));
+            }
 
             // ---- 星点 ----
-            float2 suv  = i.uv * _SparkleTiling;
-            float2 cell = floor(suv);
-            float h  = Hash21(cell);
-            float tw = 0.5 + 0.5 * sin(t * _SparkleSpeed * 6.2831853 + h * 62.83);
-            // 随机排布：把每个星点的中心在格内随机偏移，0 = 规整网格，1 = 最大打散
-            float2 jitter = (float2(Hash21(cell + 13.7), Hash21(cell + 57.1)) - 0.5) * _SparkleRandom;
-            float2 luv = frac(suv) - 0.5 - jitter;                 // 相对星点中心，约 ±0.5
-            float r  = length(luv);
-            float dot_ = 1.0 - smoothstep(0.0, max(_SparkleSize, 0.001), r);
-            // 形状贴图：白图 = 圆形星点（行为不变）；给图则用该图形状裁切
-            dot_ *= tex2D(_SparkleMap, saturate(luv + 0.5)).r;
-            // 星点区域遮罩：黑 = 该处不出星点
-            dot_ *= tex2D(_SparkleMask, i.uv).r;
-            float on = step(1.0 - _SparkleCut, h);
-            s.emissive += _SparkleColor.rgb * (on * dot_ * tw * _SparklePower);
+            if (_SparklePower > 0.001)
+            {
+                float2 suv  = flowCoord * _SparkleTiling;
+                float2 cell = floor(suv);
+                float h  = Hash21(cell);
+                float tw = 0.5 + 0.5 * sin(t * _SparkleSpeed * 6.2831853 + h * 62.83);
+                // 随机排布：把每个星点的中心在格内随机偏移，0 = 规整网格，1 = 最大打散
+                float2 jitter = (float2(Hash21(cell + 13.7), Hash21(cell + 57.1)) - 0.5) * _SparkleRandom;
+                float2 luv = frac(suv) - 0.5 - jitter;                 // 相对星点中心，约 ±0.5
+                float r  = length(luv);
+                float dot_ = 1.0 - smoothstep(0.0, max(_SparkleSize, 0.001), r);
+                // 形状贴图：白图 = 圆形星点（行为不变）；给图则用该图形状裁切
+                dot_ *= tex2D(_SparkleMap, saturate(luv + 0.5)).r;
+                // 星点区域遮罩：黑 = 该处不出星点
+                dot_ *= tex2D(_SparkleMask, flowCoord).r;
+                float on = step(1.0 - _SparkleCut, h);
+                s.emissive += _SparkleColor.rgb * (on * dot_ * tw * _SparklePower);
+            }
 
             // ---- 边缘辉光 ----
             float3 N = normalize(i.wN);
             float3 V = normalize(_WorldSpaceCameraPos - i.wPos);
+            // 法线突变（模型硬边）处淡出视角相关效果，避免换角度出现一条线
+            float nJump = saturate((length(ddx(i.wN)) + length(ddy(i.wN))) * 4.0);
+            float seamFade = 1.0 - nJump;
             float fres = pow(saturate(1.0 - saturate(dot(N, V))), max(_FresnelPower, 0.001));
             fres = saturate(_FresnelBias + _FresnelScale * fres);
-            s.rim = _FresnelColor.rgb * (_FresnelColor.a * fres);
+            s.rim = _FresnelColor.rgb * (_FresnelColor.a * fres * seamFade);
 
             // ---- 材质球 MatCap：用视空间法线采样，加法叠到发光上 ----
-            float3 vN   = mul((float3x3)UNITY_MATRIX_V, N);
-            float2 mcUV = vN.xy / max(_MatCapSize, 0.01) * 0.5 + 0.5;   // Size 越小，球面高光越大
-            s.emissive += tex2D(_MatCap, mcUV).rgb * _MatCapPower;
+            if (_MatCapPower > 0.001)
+            {
+                float3 vN   = mul((float3x3)UNITY_MATRIX_V, N);
+                float2 mcUV = vN.xy / max(_MatCapSize, 0.01) * 0.5 + 0.5;   // Size 越小，球面高光越大
+                s.emissive += tex2D(_MatCap, mcUV).rgb * (_MatCapPower * seamFade);
+            }
 
             // ---- 全局效果遮罩：白 = 生效，黑 = 该像素所有效果全部关闭 ----
             float gmask = tex2D(_EffectMask, i.uv).r;
@@ -488,9 +540,13 @@ Shader "FlowFX"
                 float3 shadeTint = lerp(_ShadeColor.rgb, float3(1.0, 1.0, 1.0), shade);
 
                 // 阴影 Ramp（AnotherRamp）：0=暗部 1=亮部；Axis 选横/竖采样
-                float rampU = saturate(ndl * 0.5 + 0.5 + _ShadeRampBias);
-                float2 rampUV = lerp(float2(rampU, 0.5), float2(0.5, rampU), _ShadeRampDir);
-                float3 rampCol = tex2D(_ShadeRamp, rampUV).rgb;
+                float3 rampCol = float3(1.0, 1.0, 1.0);
+                if (_ShadeRampUse > 0.001)
+                {
+                    float rampU = saturate(ndl * 0.5 + 0.5 + _ShadeRampBias);
+                    float2 rampUV = lerp(float2(rampU, 0.5), float2(0.5, rampU), _ShadeRampDir);
+                    rampCol = tex2D(_ShadeRamp, rampUV).rgb;
+                }
 
                 // 无 ramp：暗部只染环境光；启用 ramp：由 ramp 直接接管整体受光颜色
                 float3 diffuseA = s.albedo.rgb * (amb * shadeTint + lightCol * shade);
@@ -527,6 +583,8 @@ Shader "FlowFX"
 
             float4 fragAdd(v2f i) : SV_Target
             {
+                if (_GlowPassPower < 0.001) return float4(0.0, 0.0, 0.0, 1.0);
+
                 SurfaceData s = ComputeSurface(i);
                 AlphaClip(s.alpha);
 

@@ -26,7 +26,7 @@ using HarmonyLib;
 
 namespace FlowFXChineseLabels
 {
-    [BepInPlugin(Guid, "FlowFX Chinese Labels", "1.1.0")]
+    [BepInPlugin(Guid, "FlowFX Chinese Labels", "1.1.1")]
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "muse.flowfx.cn";
@@ -73,6 +73,8 @@ namespace FlowFXChineseLabels
             { "Flow1UseEmissiveMask",        "流动限制在标识内" },
             { "Flow1Procedural",             "程序化条纹" },
             { "Flow1Map",                    "流动纹理贴图" },
+            { "FlowCoordMode",               "流动坐标模式(0UV1XY2YZ3XZ4Y半径)" },
+            { "FlowCoordScale",              "流动坐标缩放" },
             { "Flow2Map",                   "第二层流动贴图" },
             { "Flow2Color",                 "第二层流动颜色" },
             { "Flow2Power",                 "第二层流动强度" },

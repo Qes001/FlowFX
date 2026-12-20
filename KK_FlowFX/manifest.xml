@@ -2,7 +2,7 @@
 <manifest schema-ver="1">
 	<guid>MUSE.FlowFX</guid>
 	<name>FlowFX Shader</name>
-	<version>1.1.0</version>
+	<version>1.2.1</version>
 	<author>MUSE</author>
 	<description>MaterialEditor 动效着色器：流动光 / 自上而下脉冲 / 星点闪烁 / 边缘辉光。参数中文说明见 KK_FlowFX/参数说明.md</description>
 	<website></website>
@@ -76,6 +76,8 @@
 			<Property Name="Flow1Angle" Type="Float" Range="-1,360" DefaultValue="-1" Category="4 流动光（会动的光带）" />
 			<Property Name="Flow2Angle" Type="Float" Range="-1,360" DefaultValue="-1" Category="4 流动光（会动的光带）" />
 			<Property Name="Flow3Angle" Type="Float" Range="-1,360" DefaultValue="-1" Category="4 流动光（会动的光带）" />
+			<Property Name="FlowCoordMode" Type="Float" Range="0,4" DefaultValue="0" Category="4 流动光（会动的光带）" />
+			<Property Name="FlowCoordScale" Type="Float" Range="0.01,100" DefaultValue="1" Category="4 流动光（会动的光带）" />
 
 			<!-- ============ 5 脉冲 ============ -->
 			<Property Name="PulseColor" Type="Color" DefaultValue="0.35,0.9,1,1" Category="5 脉冲（上下扫过的光）" />
