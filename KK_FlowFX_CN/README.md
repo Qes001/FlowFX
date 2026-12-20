@@ -8,6 +8,8 @@
 ```
 主贴图 (MainTex)
 流动光颜色 (Flow1Color)
+流动坐标模式 (FlowCoordMode)
+流动坐标缩放 (FlowCoordScale)
 全局动画速度 (TimeScale)
 ```
 
@@ -49,7 +51,9 @@ MaterialEditor 面板里每一行的标签，就是着色器 manifest 里写的 
 | `set_LabelText(string)` | prefix | 在标签写入时改名（最可靠，从源头改） |
 | `get_LabelText()` | postfix | 在标签读取时改名（兜底，覆盖补丁生效前已经建好的行） |
 
-翻译表是源码里的一个 `Dictionary<string, string>`（约 80 余条），按「英文属性名 → 中文名」精确匹配；匹配前会去掉可能存在的 `_` 前缀。翻译是幂等的——已经变成 `主贴图 (MainTex)` 的字符串不会被重复包裹。
+翻译表是源码里的一个 `Dictionary<string, string>`（当前 **87** 条，与 manifest 一一对应），按「英文属性名 → 中文名」精确匹配；匹配前会去掉可能存在的 `_` 前缀。翻译是幂等的——已经变成 `主贴图 (MainTex)` 的字符串不会被重复包裹。
+
+插件版本 `1.1.1`，随 FlowFX `v1.2.1` 一起发布，已包含 `FlowCoordMode` / `FlowCoordScale` 的中文标签。
 
 **只改显示用的标签文本**，不修改材质属性名、不修改材质数据、不修改序列化结果，也不会影响已保存的卡片和场景。
 

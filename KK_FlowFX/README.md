@@ -7,7 +7,7 @@
 
 以及参考图那种「等离子流体 + 星点闪烁 + 边缘辉光」的整体观感。
 
-> **先看 [`参数说明.md`](参数说明.md)** —— 48 个参数的中文名、取值范围、作用、怎么调，以及三套现成配方。
+> **先看 [`参数说明.md`](参数说明.md)** —— 87 个参数的中文名、取值范围、作用、怎么调，以及四套现成配方（含 UV 接缝飘带配方）。
 
 ---
 
@@ -16,10 +16,10 @@
 FlowFX 把这些通道补齐（全部为一个 shader 内的多个可独立开关的层）：
 
 * 静态自发光层：`EmissiveMap × EmissiveColor × EmissivePower`
-* 流动光层：程序化条纹或 Flow 贴图，双层反向滚动，可限制在 Emissive 遮罩内
+* 流动光层：程序化条纹或 Flow 贴图，双层反向滚动，可限制在 Emissive 遮罩内；`FlowCoordMode` 可选 UV 或物体空间投影，绕开 UV 接缝
 * 脉冲层：沿 UV.y / UV.x / 物体 Y / 物体 Z / 径向 循环推进，带拖尾与软边
-* 星点层：按 UV 网格哈希闪烁
-* 边缘辉光层：Fresnel
+* 星点层：按哈希网格闪烁，坐标与流动层一致
+* 边缘辉光层：Fresnel（法线突变处自动淡出，避免换角度出现接缝线）
 * 卡通光照（Shade Color / Shift / Toony）+ 屏幕空间阴影，衣服上不会变成纯白板
 
 ---
@@ -71,9 +71,9 @@ Koikatsu 本体是 **Unity 5.6.2f1 / 64 位**，所以 shader 必须用 5.6.2f1 
 ### 3.3 打开工程
 
 ```powershell
-& "C:\Program Files\Unity\Editor\Unity.exe" -projectPath "E:\Dowond\0022\KK_FlowFX\UnityProject"
+& "E:\Unity\5.6.2f1\Editor\Unity.exe" -projectPath ".\UnityProject"
 ```
-首次打开会生成 `Library/`（几分钟，别中断）。打开后 `Assets/Shaders/FlowFX.shader` 应能选中，Inspector 里看到 48 个属性，Console 无红色报错。
+首次打开会生成 `Library/`（几分钟，别中断）。打开后 `Assets/Shaders/FlowFX.shader` 应能选中，Inspector 里看到 **87 个属性**，Console 无红色报错。
 
 ### 3.4 打包 bundle
 
@@ -89,12 +89,12 @@ Console 出现 `[FlowFX] 输出完成: ... (xxxxx bytes)` 即成功。
 
 ```
 LoadPlugin("E:\game\GDAkk\Koikatu\Tools\KKManager\SB3UGS\plugins\UnityPlugin.dll")
-p = OpenUnity3d(path="E:\Dowond\0022\KK_FlowFX\abdata\chara\flowfx.unity3d")
+p = OpenUnity3d(path=".\abdata\chara\flowfx.unity3d")
 e = Unity3dEditor(parser=p)
 log(e.GetAssetNames(filter=True)[0])
 log(e.DumpShader("FlowFX"))
 ```
-应看到资产名 `FlowFX`，以及 FORWARD / ADDGLOW / SHADOWCASTER 三个 Pass。
+应看到资产名 `FlowFX`，以及 FORWARD / ADDGLOW / SHADOWCASTER 三个 Pass。也可以用 UnityPy 检查：`m_ParsedForm.m_PropInfo.m_Props` 应有 **87** 项，包含 `_FlowCoordMode` / `_FlowCoordScale`。
 
 ### 3.6 出 zipmod 并进游戏
 
@@ -154,6 +154,17 @@ log(e.DumpShader("FlowFX"))
 `FlowPower 3`、`FlowColor 深蓝`、`FresnelScale 1.5`、`SparklePower 2`、
 `PulsePower 2` + `PulseAxis 2` —— 流动光 + 脉冲 + 星点叠在一起就是那个味道。
 
+### D. UV 接缝严重的飘带 / 翅膀（同一 mesh）
+
+| 参数 | 值 | 说明 |
+| --- | --- | --- |
+| `FlowCoordMode` | 2（按朝向换成 1 / 3 / 4 试） | 1=ObjXY，2=ObjYZ，3=ObjXZ，4=ObjY+半径 |
+| `FlowCoordScale` | 1 / 部件实际长度 | 例如部件长 0.02 → 50 |
+| `FlowTiling` | 1~3 | 物体坐标下重调，别沿用 UV 时的数值 |
+| `FlowSpeed` | 0.05~0.2 | 坐标单位/秒 |
+| `PulseAxis` | 2 或 3 | 物体 Y / Z |
+| `SparkleTiling` | 10~40 | 物体坐标下重调 |
+
 ---
 
 ## 5. 参数速查
@@ -161,7 +172,7 @@ log(e.DumpShader("FlowFX"))
 * 透明/剔除：`Alpha` `Cutoff` `UseCutoff` `CullMode`(0 双面) `ZWriteMode`
 * 光照：`ShadeColor` `ShadeShift` `ShadeToony`(1=硬边) `AmbientPower`
 * 自发光：`EmissiveMap` `EmissiveColor` `EmissivePower`
-* 流动：`FlowMap` `FlowProcedural` `FlowTiling` `FlowSpeed` `FlowColor` `FlowPower` `FlowContrast` `FlowUseEmissiveMask` `FlowTwoLayer`
+* 流动：`FlowCoordMode` `FlowCoordScale` `FlowMap` `FlowProcedural` `FlowTiling` `FlowSpeed` `FlowColor` `FlowPower` `FlowContrast` `FlowUseEmissiveMask` `FlowTwoLayer`
 * 脉冲：`PulseColor` `PulsePower` `PulseSpeed` `PulseWidth` `PulseSoftness` `PulseAxis` `PulseRepeat` `PulseOffset` `PulseTrail` `PulseTailPower` `PulseUseEmissiveMask`
 * 星点：`SparkleColor` `SparklePower` `SparkleTiling` `SparkleCut` `SparkleSize` `SparkleSpeed`
 * 边缘：`FresnelColor`(A=强度) `FresnelPower` `FresnelScale` `FresnelBias`
@@ -188,27 +199,33 @@ log(e.DumpShader("FlowFX"))
 * Pass 里 `Queue` 固定为 `Transparent`；如果和身体互相穿插出现排序问题，用 RendererEditor 调 render queue，或把 `ZWriteMode` 设为 1、`CullMode` 设 0 试。
 * 衣服是共享材质的（上/下/半脱会共用），改参数时记得 MaterialEditor 里同步到其它槽位。
 * 没有法线贴图支持（刻意保持简单）：尾巴若原模型带法线图，阴影细节会比原 shader 平一些。
+* `Flow1UseEmissiveMask=1` 时 `EmissiveMap` 仍按主贴图 UV 采样；若遮罩有 UV 缝，流动门控仍会显示那条缝，可先设 0 排查。
+* 自定义流动贴图必须本身无缝；非无缝贴图跨 Wrap 边界时仍会跳变，可先设 `Flow1Procedural=1` 验证。
+* `GlowPassPower=0` 会跳过整个 ADDGLOW Pass 的重复计算；未使用的层现在也会整段跳过。
 * 如果 KKS 里出现 shader 丢失，用 2019.4 LTS 重新打包一次即可。
 
 ---
 
-## 7. 当前状态
+## 7. 当前状态（v1.2.1）
 
-**已编译通过并出包**（Unity 5.6.2f1，装在本机 `E:\Unity\5.6.2f1`）：
+**已编译通过并出包**：
 
-* `abdata/chara/flowfx.unity3d` — 18162 字节，SB3UGS 校验：资产名 `FlowFX`，bundle 名 `shaders/flowfx.unity3d`，3 个 Pass（FORWARD / ADDGLOW / SHADOWCASTER）
-* `KK_FlowFX.zipmod` — 19464 字节，已装到 `E:\game\GDAkk\Koikatu\mods\`
+* KK `abdata/chara/flowfx.unity3d` — 27602 字节，UnityPy 校验：87 个属性，含 `_FlowCoordMode` / `_FlowCoordScale`，3 个 Pass（FORWARD / ADDGLOW / SHADOWCASTER）
+* KK `KK_FlowFX.zipmod` — 29540 字节
+* KKS `abdata/chara/flowfx.unity3d` — 17290 字节，同样 87 个属性
+* KKS `KK_FlowFX.zipmod` — 19228 字节（GitHub 发行版里显示为 `KKS_FlowFX.zipmod`）
 * 编译期修掉的两个 5.6 兼容点：
   * `Path.Combine(a,b,c)` 在 .NET 3.5 不存在（编辑器脚本里改成两层嵌套）
   * Unity 5.6 的 `SHADOW_COORDS / TRANSFER_SHADOW / SHADOW_ATTENUATION` 只在存在阴影关键字时才定义，必须用统一版 `UNITY_SHADOW_COORDS / UNITY_TRANSFER_SHADOW / UNITY_SHADOW_ATTENUATION`，并对 v2f 做 `UNITY_INITIALIZE_OUTPUT` 零初始化
 
-重新构建（已激活过，直接跑）：
+重新构建（Unity 已激活）：
 ```powershell
 & "E:\Unity\5.6.2f1\Editor\Unity.exe" -quit -batchmode -nographics `
-  -projectPath "E:\Dowond\0022\KK_FlowFX\UnityProject" -executeMethod BuildFlowFX.Build -logFile "E:\Unity\build.log"
-cd E:\Dowond\0022\KK_FlowFX; .\build.ps1 -SkipBundle
+  -projectPath ".\UnityProject" -executeMethod BuildFlowFX.Build -logFile "E:\Unity\kk_flowfx_build.log"
+# 注意：Unity 启动器可能提前返回，等实际编译进程结束后再打包
+.\build.ps1 -SkipBundle
 ```
-日志里只要没有 `Shader error in 'FlowFX'` 就算编译通过。
+KKS 用 `E:\Unity\2019.4.9f1\Editor\Unity.exe`，工程换成 `KK_FlowFX_KKS\UnityProject`。日志里只要没有 `Shader error in 'FlowFX'` 就算编译通过。
 
 ### 不用 Unity 的备选
 
